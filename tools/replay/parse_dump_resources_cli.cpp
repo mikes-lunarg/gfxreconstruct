@@ -33,6 +33,7 @@
 #include "util/logging.h"
 #include "util/options.h"
 #include "util/platform.h"
+#include "util/remote_channel.h"
 #include "util/strings.h"
 
 #include <algorithm>
@@ -623,6 +624,16 @@ static void ApplyDumpingOptions(const decode::DumpResourcesDumpingOptions& optio
     if (options.binary_file_compression_type)
     {
         vulkan_replay_options.dump_resources_binary_file_compression_type = *options.binary_file_compression_type;
+
+        // Compressing per file inside an already-compressed stream defeats the stream's cross-draw matching.
+        if ((vulkan_replay_options.dump_resources_binary_file_compression_type != format::CompressionType::kNone) &&
+            util::RemoteChannel::IsActiveOutputCompressed())
+        {
+            GFXRECON_LOG_WARNING("Ignoring %s from input json: the remote channel compresses its entire "
+                                 "outbound stream",
+                                 gfxrecon::decode::kVDROptionBinaryFileCompressionType);
+            vulkan_replay_options.dump_resources_binary_file_compression_type = format::CompressionType::kNone;
+        }
     }
     if (options.dump_build_as_input_buffers)
     {
